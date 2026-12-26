@@ -1,0 +1,2807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeTrack — Smart Tourist Safety Monitoring</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #64748b;
+      --nav-bg: #0f172a;
+      --nav-hover: #1e293b;
+      --nav-active: #2563eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --safe: #059669;
+      --safe-bg: #ecfdf5;
+      --safe-border: #a7f3d0;
+      --caution: #d97706;
+      --caution-bg: #fffbeb;
+      --caution-border: #fde68a;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-lg: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top Header */
+    .topbar {
+      height: 58px;
+      background: var(--nav-bg);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid #1e293b;
+      flex-shrink: 0;
+      z-index: 50;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #2563eb, #059669);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
+    }
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-center {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      white-space: nowrap;
+    }
+    .status-pill.safe { background: rgba(5, 150, 105, 0.18); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+    .status-pill.caution { background: rgba(217, 119, 6, 0.22); color: #fcd34d; border-color: rgba(245, 158, 11, 0.5); }
+    .status-pill.danger { background: rgba(220, 38, 38, 0.25); color: #fca5a5; border-color: rgba(239, 68, 68, 0.65); animation: pulseBorder 1.4s infinite; }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .clock-text {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #94a3b8;
+      padding-right: 4px;
+    }
+    .icon-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .icon-btn:hover { background: #334155; }
+    .icon-btn.active { background: #1d4ed8; border-color: #3b82f6; color: #fff; }
+
+    .sos-btn {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      color: #fff;
+      border: 1px solid #f87171;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 10px rgba(220, 38, 38, 0.45);
+      transition: transform 0.12s, box-shadow 0.15s;
+    }
+    .sos-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(220, 38, 38, 0.6); }
+    .sos-btn:active { transform: translateY(0); }
+
+    /* Emergency Banner */
+    .sos-banner {
+      display: none;
+      background: #b91c1c;
+      color: #fff;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      animation: bannerFlash 1.6s infinite;
+    }
+    .sos-banner.visible { display: flex; }
+    @keyframes bannerFlash {
+      0%, 100% { background: #b91c1c; }
+      50% { background: #dc2626; }
+    }
+    .sos-banner button {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      padding: 4px 11px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .sos-banner button:hover { background: rgba(255, 255, 255, 0.3); }
+
+    /* Shell Layout */
+    .app-shell {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Sidebar Navigation */
+    .sidebar {
+      width: 214px;
+      background: #0f172a;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 10px;
+      gap: 4px;
+      flex-shrink: 0;
+      border-right: 1px solid #1e293b;
+      overflow-y: auto;
+    }
+    .nav-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      padding: 10px 10px 4px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #cbd5e1;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      width: 100%;
+      text-align: left;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-item:hover { background: var(--nav-hover); color: #fff; }
+    .nav-item.active { background: var(--nav-active); color: #fff; font-weight: 600; }
+    .nav-badge {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .nav-badge.danger { background: #dc2626; color: #fff; }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 10px;
+      background: #1e293b;
+      border-radius: 10px;
+      font-size: 11.5px;
+      color: #94a3b8;
+      line-height: 1.45;
+      border: 1px solid #334155;
+    }
+    .sidebar-footer strong { color: #f1f5f9; display: block; margin-bottom: 3px; }
+
+    /* Main Content */
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .view {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+    .view.active { display: flex; flex-direction: column; }
+
+    /* Dashboard Map View */
+    #view-dashboard.active {
+      display: grid;
+      grid-template-columns: 1fr 356px;
+      overflow: hidden;
+    }
+    .map-stage {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      background: #dbeafe;
+      display: flex;
+      flex-direction: column;
+    }
+    #map {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    #fallback-canvas {
+      display: none;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      background: #e2e8f0;
+    }
+    .fallback-note {
+      display: none;
+      position: absolute;
+      bottom: 66px;
+      left: 12px;
+      z-index: 15;
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+
+    /* Map Floating Controls */
+    .map-overlay-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+    .floating-bar {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: var(--shadow-lg);
+      flex-wrap: wrap;
+    }
+    .map-overlay-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+    .legend-bar {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 11px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      box-shadow: var(--shadow);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 50%; border: 2px solid; }
+    .legend-swatch.safe { background: rgba(16, 185, 129, 0.3); border-color: #059669; }
+    .legend-swatch.caution { background: rgba(245, 158, 11, 0.3); border-color: #d97706; }
+    .legend-swatch.restricted { background: rgba(239, 68, 68, 0.3); border-color: #dc2626; }
+
+    /* Right Inspector Panel */
+    .inspector {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-2); }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn.primary:hover { background: var(--primary-hover); }
+    .btn.safe { background: var(--safe); border-color: var(--safe); color: #fff; }
+    .btn.safe:hover { background: #047857; }
+    .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn.danger:hover { background: #b91c1c; }
+    .btn.ghost-danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
+    .btn.ghost-danger:hover { background: #fee2e2; }
+    .btn.sm { padding: 4px 8px; font-size: 11.5px; }
+    .btn.active-mode { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+    select, input[type="text"], input[type="number"], input[type="password"], textarea {
+      font-family: inherit;
+      font-size: 12.5px;
+      padding: 6px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    select:focus, input:focus, textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px;
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .muted { color: var(--text-soft); font-size: 11.5px; }
+    .mono { font-family: var(--font-mono); }
+
+    .tourist-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .tourist-tab {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: 8px;
+      padding: 6px 5px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .tourist-tab.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .tourist-tab .t-id { font-family: var(--font-mono); font-size: 10px; font-weight: 700; display: block; opacity: 0.75; }
+    .tourist-tab .t-name { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+    .t-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 3px; vertical-align: middle; }
+    .t-dot.safe { background: var(--safe); }
+    .t-dot.caution { background: var(--caution); }
+    .t-dot.restricted, .t-dot.sos { background: var(--danger); }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-bottom: 9px;
+    }
+    .metric {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+    }
+    .metric-label { font-size: 10.5px; font-weight: 600; color: var(--text-soft); text-transform: uppercase; letter-spacing: 0.04em; }
+    .metric-val { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--text); margin-top: 2px; }
+
+    .zone-meter-list { display: flex; flex-direction: column; gap: 7px; }
+    .zone-meter {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 9px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .zone-meter:hover { background: var(--surface-2); border-color: var(--border-strong); }
+    .zone-meter.inside { border-width: 1.5px; }
+    .zone-meter.inside.safe { background: var(--safe-bg); border-color: var(--safe); }
+    .zone-meter.inside.caution { background: var(--caution-bg); border-color: var(--caution); }
+    .zone-meter.inside.restricted { background: var(--danger-bg); border-color: var(--danger); }
+    .zm-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; gap: 6px; }
+    .zm-sub { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--text-soft); margin-top: 4px; font-family: var(--font-mono); }
+    .progress {
+      height: 5px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .progress > span { display: block; height: 100%; border-radius: 999px; transition: width 0.3s; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge.safe { background: var(--safe-bg); color: var(--safe); border: 1px solid var(--safe-border); }
+    .badge.caution { background: var(--caution-bg); color: var(--caution); border: 1px solid var(--caution-border); }
+    .badge.restricted, .badge.danger, .badge.sos { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
+    .badge.info { background: var(--primary-soft); color: var(--primary); border: 1px solid #bfdbfe; }
+    .badge.neutral { background: #f1f5f9; color: var(--text-muted); border: 1px solid var(--border); }
+
+    /* Page Container for secondary views */
+    .page-pad {
+      padding: 20px;
+      max-width: 1240px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .page-title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+    .page-desc { font-size: 13px; color: var(--text-muted); margin: 3px 0 0; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 11.5px; font-weight: 600; color: var(--text-soft); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-num { font-size: 24px; font-weight: 800; margin-top: 4px; font-family: var(--font-mono); color: var(--text); }
+
+    /* Form Grid */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 11.5px; font-weight: 600; color: var(--text-muted); }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--text-muted);
+      font-weight: 700;
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #f8fafc; }
+
+    /* Feed list */
+    .feed-list { display: flex; flex-direction: column; gap: 7px; }
+    .feed-item {
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      background: var(--surface);
+    }
+    .feed-item.safe { border-left-color: var(--safe); }
+    .feed-item.caution { border-left-color: var(--caution); background: #fffdf5; }
+    .feed-item.restricted, .feed-item.sos { border-left-color: var(--danger); background: #fff7f7; }
+    .feed-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-soft); margin-top: 3px; font-family: var(--font-mono); }
+
+    /* Code Block / Terminal */
+    .code-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 13px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+      max-height: 360px;
+      white-space: pre;
+      margin: 0;
+    }
+
+    /* Tabs */
+    .pill-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill-tab {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .pill-tab.active {
+      background: var(--nav-bg);
+      color: #fff;
+      border-color: var(--nav-bg);
+    }
+
+    /* Toast */
+    .toast-stack {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 340px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      background: #0f172a;
+      color: #fff;
+      border-radius: 10px;
+      padding: 10px 13px;
+      box-shadow: var(--shadow-lg);
+      font-size: 12.5px;
+      border-left: 4px solid var(--primary);
+      animation: slideIn 0.2s ease-out;
+    }
+    .toast.safe { border-left-color: #10b981; }
+    .toast.caution { border-left-color: #f59e0b; }
+    .toast.danger { border-left-color: #ef4444; }
+    .toast strong { display: block; margin-bottom: 2px; font-size: 12.5px; }
+    @keyframes slideIn {
+      from { transform: translateX(24px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 150;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 640px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal-head {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+    }
+    .modal-body { padding: 15px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Leaflet Custom Marker */
+    .tourist-marker-pin {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .tourist-marker-pin.safe { background: #059669; }
+    .tourist-marker-pin.caution { background: #d97706; }
+    .tourist-marker-pin.restricted, .tourist-marker-pin.sos { background: #dc2626; animation: pulseBorder 1.1s infinite; }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      #view-dashboard.active {
+        grid-template-columns: 1fr;
+        grid-template-rows: 52vh 1fr;
+        overflow-y: auto;
+      }
+      .inspector { border-left: none; border-top: 1px solid var(--border); overflow-y: visible; }
+      .grid-2, .grid-4 { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 720px) {
+      .app-shell { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        flex-direction: row;
+        padding: 6px 8px;
+        overflow-x: auto;
+        border-right: none;
+        border-bottom: 1px solid #1e293b;
+        flex-shrink: 0;
+      }
+      .nav-section-label, .sidebar-footer { display: none; }
+      .nav-item { width: auto; white-space: nowrap; padding: 7px 10px; font-size: 12px; }
+      .clock-text, .brand-sub, .status-pill.mode-pill { display: none; }
+      .grid-3, .form-grid { grid-template-columns: 1fr; }
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      color: var(--text);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <circle cx="12" cy="11" r="2.5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">SafeTrack — Smart Tourist Safety Monitoring</div>
+        <div class="brand-sub">Geo-Fencing • GPS Tracking • Google Maps • Telegram Bot Alerts • SQLite/MySQL Export</div>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <span id="header-zone-pill" class="status-pill safe"><span class="dot"></span><span id="header-zone-text">SAFE ZONE</span></span>
+      <span id="header-mode-pill" class="status-pill mode-pill"><span class="dot"></span><span id="header-mode-text">SIMULATION</span></span>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="live-clock" class="clock-text">--:--:--</span>
+      <button id="btn-audio" class="icon-btn active" title="Toggle audible alert chimes">
+        <span>🔊</span><span id="audio-label">Sound On</span>
+      </button>
+      <button id="btn-sos" class="sos-btn" title="Trigger Emergency SOS Alert">
+        <span>🚨</span> SOS
+      </button>
+    </div>
+  </header>
+
+  <!-- Active Emergency Banner -->
+  <div id="sos-banner" class="sos-banner" role="alert">
+    <span id="sos-banner-text">🚨 ACTIVE ALERT: Emergency event detected!</span>
+    <div style="display:flex;gap:8px;flex-shrink:0;">
+      <button id="btn-banner-gmap">Open in Google Maps</button>
+      <button id="btn-banner-resolve">Acknowledge &amp; Clear</button>
+    </div>
+  </div>
+
+  <!-- Main Shell -->
+  <div class="app-shell">
+    <!-- Navigation Sidebar -->
+    <nav class="sidebar" aria-label="Primary Navigation">
+      <div class="nav-section-label">Monitoring</div>
+      <button class="nav-item active" data-view="dashboard">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+        Live Map &amp; GPS
+      </button>
+      <button class="nav-item" data-view="geofences">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="3" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21"/><line x1="3" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21" y2="12"/></svg>
+        Geo-Fences
+        <span id="nav-zone-count" class="nav-badge">0</span>
+      </button>
+      <button class="nav-item" data-view="alerts">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        Telegram &amp; Alerts
+        <span id="nav-alert-count" class="nav-badge">0</span>
+      </button>
+
+      <div class="nav-section-label">Data &amp; Spec</div>
+      <button class="nav-item" data-view="database">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        Database &amp; SQL
+      </button>
+      <button class="nav-item" data-view="techstack">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        Python &amp; Tech Stack
+      </button>
+
+      <div class="sidebar-footer">
+        <strong>Telegram Bot Status</strong>
+        <span id="sidebar-tg-status">Demo Mode (no token)</span>
+        <div style="margin-top:6px;border-top:1px solid #334155;padding-top:6px;">
+          <strong>Storage Engine</strong>
+          <span>Browser LocalStorage DB (SQLite/MySQL export ready)</span>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Views Area -->
+    <main class="main-area">
+
+      <!-- VIEW 1: LIVE MAP & GPS DASHBOARD -->
+      <section id="view-dashboard" class="view active">
+        <div class="map-stage">
+          <div class="map-overlay-top">
+            <div class="floating-bar">
+              <select id="preset-select" title="Switch tourist monitoring city">
+                <option value="jaipur">📍 Jaipur Heritage Circuit</option>
+                <option value="goa">🏖️ Goa Coastal Zone</option>
+                <option value="manali">⛰️ Manali Alpine Trail</option>
+              </select>
+              <button id="btn-sim-toggle" class="btn primary sm">⏸ Pause Sim</button>
+              <select id="sim-speed" title="Simulation Speed">
+                <option value="1">1x</option>
+                <option value="2" selected>2x</option>
+                <option value="4">4x</option>
+              </select>
+              <button id="btn-live-gps" class="btn sm" title="Use browser GPS location">📡 Live GPS</button>
+              <button id="btn-click-move" class="btn sm" title="Click anywhere on map to move active tourist">🎯 Move on Click</button>
+            </div>
+            <div class="floating-bar">
+              <button id="btn-step-hazard" class="btn ghost-danger sm" title="Move active tourist into nearest Restricted zone to test alerts">⚠ Test Breach</button>
+              <button id="btn-fit-map" class="btn sm">⊞ Fit Zones</button>
+              <button id="btn-gmap-modal" class="btn sm">🗺 Google Maps</button>
+            </div>
+          </div>
+
+          <div id="map"></div>
+          <canvas id="fallback-canvas"></canvas>
+          <div id="fallback-note" class="fallback-note">Offline Tactical Canvas Mode (Leaflet CDN unavailable) — Click/scroll works!</div>
+
+          <div class="map-overlay-bottom">
+            <div class="legend-bar">
+              <span class="legend-item"><span class="legend-swatch safe"></span>Safe Zone</span>
+              <span class="legend-item"><span class="legend-swatch caution"></span>Caution Zone</span>
+              <span class="legend-item"><span class="legend-swatch restricted"></span>Restricted / Hazard</span>
+            </div>
+            <div class="legend-bar mono" id="map-cursor-coords" style="font-size:11px;">
+              Lat: 26.923900, Lng: 75.826700
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Inspector Rail -->
+        <aside class="inspector">
+          <!-- Active Tourist Telemetry -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">👤 Tracked Tourists</div>
+              <span id="tourist-status-badge" class="badge safe">Safe</span>
+            </div>
+            <div id="tourist-tabs" class="tourist-tabs"></div>
+
+            <div class="telemetry-grid">
+              <div class="metric">
+                <div class="metric-label">Latitude</div>
+                <div id="tel-lat" class="metric-val">--</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Longitude</div>
+                <div id="tel-lng" class="metric-val">--</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Speed</div>
+                <div id="tel-speed" class="metric-val">0.0 km/h</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">GPS Accuracy</div>
+                <div id="tel-acc" class="metric-val">±4.5 m</div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <a id="tel-gmap-link" href="#" target="_blank" rel="noopener" class="btn sm" style="flex:1;text-decoration:none;">
+                ↗ Google Maps
+              </a>
+              <button id="btn-center-tourist" class="btn sm" style="flex:1;">◎ Center</button>
+              <button id="btn-clear-trail" class="btn sm">Clear Trail</button>
+            </div>
+            <div id="tel-zone-summary" class="muted" style="margin-top:8px;line-height:1.4;">
+              Evaluating geo-fence boundaries...
+            </div>
+          </div>
+
+          <!-- Geo-Fence Proximity -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🛡 Geo-Fence Proximity</div>
+              <button class="btn sm" data-goto="geofences">+ Manage</button>
+            </div>
+            <div id="zone-meter-list" class="zone-meter-list"></div>
+          </div>
+
+          <!-- Recent Alerts Feed -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🔔 Recent Safety Alerts</div>
+              <button class="btn sm" data-goto="alerts">All</button>
+            </div>
+            <div id="dashboard-alert-feed" class="feed-list"></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- VIEW 2: GEO-FENCES MANAGEMENT -->
+      <section id="view-geofences" class="view">
+        <div class="page-pad">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Geo-Fencing Safety Zones</h1>
+              <p class="page-desc">Configure circular Haversine geo-fences. Tourist entry into Caution or Restricted zones triggers automatic alerts &amp; Telegram notifications.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btn-use-tourist-coords" class="btn">◎ Use Active Tourist Coords</button>
+              <button id="btn-pick-on-map" class="btn primary">📍 Pick Center on Map</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title" id="zone-form-title">➕ Add New Safety Zone</div>
+                <button id="btn-zone-form-reset" class="btn sm" style="display:none;">Cancel Edit</button>
+              </div>
+              <form id="zone-form" class="form-grid">
+                <input type="hidden" id="zone-id" />
+                <div class="field full">
+                  <label for="zone-name">Zone Name</label>
+                  <input type="text" id="zone-name" required placeholder="e.g. Cliff Edge Warning Zone" />
+                </div>
+                <div class="field">
+                  <label for="zone-type">Safety Level</label>
+                  <select id="zone-type">
+                    <option value="safe">Safe Zone (Green)</option>
+                    <option value="caution">Caution Zone (Amber)</option>
+                    <option value="restricted">Restricted / Hazard (Red)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="zone-radius">Radius (meters)</label>
+                  <input type="number" id="zone-radius" min="50" max="20000" step="10" value="350" required />
+                </div>
+                <div class="field">
+                  <label for="zone-lat">Center Latitude</label>
+                  <input type="number" id="zone-lat" step="0.000001" required />
+                </div>
+                <div class="field">
+                  <label for="zone-lng">Center Longitude</label>
+                  <input type="number" id="zone-lng" step="0.000001" required />
+                </div>
+                <div class="field full">
+                  <label for="zone-desc">Safety Advisory / Description</label>
+                  <input type="text" id="zone-desc" placeholder="Advisory sent in Telegram alert message" />
+                </div>
+                <div class="field full" style="flex-direction:row;justify-content:flex-end;gap:8px;margin-top:4px;">
+                  <button type="submit" class="btn primary">Save Safety Zone</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">📐 Haversine Geo-Fence Logic</div>
+                <span class="badge info">Active</span>
+              </div>
+              <p class="muted" style="font-size:12.5px;line-height:1.55;margin:0 0 10px;">
+                Every GPS fix evaluates great-circle distance <code>d</code> between tourist coordinates <code>(φ₁, λ₁)</code> and each active zone center <code>(φ₂, λ₂)</code> using Earth radius <code>R = 6,371,000 m</code>.
+              </p>
+              <pre class="code-box" style="max-height:185px;">d = 2 · R · arcsin( √( sin²(Δφ/2) + cos(φ₁)·cos(φ₂)·sin²(Δλ/2) ) )
+
+Status Rule:
+  • If d ≤ radius AND type == "restricted" → BREACH ALERT + Telegram
+  • If d ≤ radius AND type == "caution"    → CAUTION ALERT + Telegram
+  • If d ≤ radius AND type == "safe"       → SAFE CHECK-IN
+  • Exiting a Safe Zone into open area     → EXIT NOTICE</pre>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Zone Name</th>
+                  <th>Type</th>
+                  <th>Coordinates</th>
+                  <th>Radius</th>
+                  <th>Distance (Active Tourist)</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="geofence-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: TELEGRAM BOT API & ALERTS -->
+      <section id="view-alerts" class="view">
+        <div class="page-pad">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Telegram Bot API &amp; Alert Center</h1>
+              <p class="page-desc">Send real-time Telegram alerts on geo-fence breaches or SOS triggers, or inspect simulated Bot API payloads without credentials.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btn-resolve-all-alerts" class="btn">✓ Acknowledge All</button>
+              <button id="btn-send-test-tg" class="btn primary">✈ Send Test Alert</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- Telegram Config -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">🤖 Telegram Bot Configuration</div>
+                <span id="tg-config-badge" class="badge neutral">Demo Mode</span>
+              </div>
+              <div class="form-grid">
+                <div class="field full">
+                  <label for="tg-token">Bot Token (from @BotFather)</label>
+                  <input type="password" id="tg-token" placeholder="e.g. 123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw" autocomplete="off" />
+                </div>
+                <div class="field full">
+                  <label for="tg-chat-id">Chat ID / Group ID</label>
+                  <input type="text" id="tg-chat-id" placeholder="e.g. -1001234567890 or 987654321" />
+                </div>
+                <div class="field full" style="gap:7px;margin-top:4px;">
+                  <label class="checkbox-row"><input type="checkbox" id="tg-auto-restricted" checked /> Auto-send on Restricted Zone breach</label>
+                  <label class="checkbox-row"><input type="checkbox" id="tg-auto-caution" checked /> Auto-send on Caution Zone entry</label>
+                  <label class="checkbox-row"><input type="checkbox" id="tg-auto-sos" checked /> Auto-send on Emergency SOS</label>
+                  <label class="checkbox-row"><input type="checkbox" id="tg-live-enabled" /> Enable live HTTP POST to <code>api.telegram.org</code></label>
+                </div>
+                <div class="field full" style="flex-direction:row;justify-content:space-between;align-items:center;margin-top:6px;">
+                  <span class="muted">Stored locally in your browser only.</span>
+                  <button id="btn-save-tg" class="btn primary">Save Settings</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Payload Preview -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">📡 Last Telegram API Payload Preview</div>
+                <button id="btn-copy-tg-payload" class="btn sm">Copy JSON</button>
+              </div>
+              <pre id="tg-payload-preview" class="code-box" style="max-height:245px;"></pre>
+              <div id="tg-dispatch-status" class="muted" style="margin-top:8px;">
+                Ready. Trigger a breach, SOS, or click "Send Test Alert".
+              </div>
+            </div>
+          </div>
+
+          <!-- Filterable Alert Log -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📋 Alert Incident History</div>
+              <div class="pill-tabs" id="alert-filter-tabs">
+                <button class="pill-tab active" data-filter="all">All</button>
+                <button class="pill-tab" data-filter="sos">SOS</button>
+                <button class="pill-tab" data-filter="restricted">Restricted</button>
+                <button class="pill-tab" data-filter="caution">Caution</button>
+                <button class="pill-tab" data-filter="safe">Safe / System</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Severity</th>
+                    <th>Tourist</th>
+                    <th>Message &amp; Zone</th>
+                    <th>Telegram</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="alerts-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: DATABASE & SQLITE/MYSQL EXPORT -->
+      <section id="view-database" class="view">
+        <div class="page-pad">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Database Storage (SQLite / MySQL Compatible)</h1>
+              <p class="page-desc">All tourists, zones, GPS breadcrumb logs, and alert records persist automatically in browser storage and export cleanly to SQL, CSV, or JSON.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btn-export-sql" class="btn primary">⬇ Export .SQL</button>
+              <button id="btn-export-csv" class="btn">⬇ Export Alerts .CSV</button>
+              <button id="btn-export-logs-csv" class="btn">⬇ Export GPS .CSV</button>
+              <button id="btn-export-json" class="btn">⬇ Export .JSON</button>
+              <button id="btn-reset-db" class="btn ghost-danger">↺ Reset Demo Data</button>
+            </div>
+          </div>
+
+          <div class="grid-4">
+            <div class="kpi-card"><div class="kpi-label">tourists</div><div id="kpi-tourists" class="kpi-num">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">geofence_zones</div><div id="kpi-zones" class="kpi-num">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">location_logs</div><div id="kpi-logs" class="kpi-num">0</div></div>
+            <div class="kpi-card"><div class="kpi-label">alert_logs</div><div id="kpi-alerts" class="kpi-num">0</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🗄 Table Inspector</div>
+              <div class="pill-tabs" id="db-table-tabs">
+                <button class="pill-tab active" data-table="location_logs">location_logs</button>
+                <button class="pill-tab" data-table="alert_logs">alert_logs</button>
+                <button class="pill-tab" data-table="geofence_zones">geofence_zones</button>
+                <button class="pill-tab" data-table="tourists">tourists</button>
+                <button class="pill-tab" data-table="sql_preview">SQL Schema Preview</button>
+              </div>
+            </div>
+            <div id="db-table-container" class="table-wrap"></div>
+            <pre id="db-sql-preview" class="code-box" style="display:none;max-height:420px;"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: TECH STACK & PYTHON/TKINTER REFERENCE -->
+      <section id="view-techstack" class="view">
+        <div class="page-pad">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Technology Stack &amp; Python/Tkinter Companion Spec</h1>
+              <p class="page-desc">How every component in your Smart Tourist Safety Monitoring specification maps between this standalone HTML web app and a native Python/Tkinter desktop app.</p>
+            </div>
+            <button id="btn-copy-python" class="btn primary">📋 Copy Python Starter Script</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Technology</th>
+                  <th>Original Purpose</th>
+                  <th>HTML Web App Implementation</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Python</strong></td>
+                  <td>Main programming language</td>
+                  <td>Self-contained JavaScript engine (runs natively in browser / zero install) + copyable Python script below</td>
+                </tr>
+                <tr>
+                  <td><strong>Tkinter</strong></td>
+                  <td>Desktop GUI development</td>
+                  <td>Responsive Control-Center Web GUI (sidebar, live telemetry panel, SOS banner, modal &amp; table views)</td>
+                </tr>
+                <tr>
+                  <td><strong>Telegram Bot API</strong></td>
+                  <td>Sending alerts and notifications</td>
+                  <td>Direct <code>fetch()</code> to <code>sendMessage</code> with real Bot Token/Chat ID + offline Demo Payload preview</td>
+                </tr>
+                <tr>
+                  <td><strong>Geo-Fencing Logic</strong></td>
+                  <td>Safety zone monitoring</td>
+                  <td>Live Haversine distance engine with Safe / Caution / Restricted zones &amp; automatic entry/breach detection</td>
+                </tr>
+                <tr>
+                  <td><strong>Google Maps API</strong></td>
+                  <td>Location visualization</td>
+                  <td>Interactive Leaflet/OpenStreetMap map + Google Maps deep links &amp; optional Google Maps API Embed viewer</td>
+                </tr>
+                <tr>
+                  <td><strong>GPS / Location Services</strong></td>
+                  <td>Real-time location tracking</td>
+                  <td>Browser <code>navigator.geolocation.watchPosition()</code> + multi-tourist GPS simulator &amp; click-to-move</td>
+                </tr>
+                <tr>
+                  <td><strong>SQLite / MySQL</strong></td>
+                  <td>Data storage (optional)</td>
+                  <td>Persistent <code>localStorage</code> relational schema + 1-click <code>.sql</code>, <code>.csv</code>, and <code>.json</code> export</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🐍 Companion Python + Tkinter + Telegram + SQLite Reference</div>
+              <span class="badge info">smart_tourist_safety.py</span>
+            </div>
+            <pre id="python-code-block" class="code-box" style="max-height:460px;">import math
+import sqlite3
+import tkinter as tk
+from tkinter import messagebox
+from datetime import datetime
+import requests  # pip install requests
+
+# ── Configuration ──────────────────────────────────────────────
+TELEGRAM_BOT_TOKEN = "YOUR_BOT_TOKEN"
+TELEGRAM_CHAT_ID = "YOUR_CHAT_ID"
+DB_PATH = "tourist_safety.db"
+
+ZONES = [
+    {"name": "Heritage Plaza Safe Zone", "type": "safe", "lat": 26.9239, "lng": 75.8267, "radius_m": 400},
+    {"name": "Old Quarry Caution Zone", "type": "caution", "lat": 26.9285, "lng": 75.8325, "radius_m": 300},
+    {"name": "Steep Ridge Restricted", "type": "restricted", "lat": 26.9315, "lng": 75.8210, "radius_m": 280},
+]
+
+# ── SQLite Storage (Optional MySQL-compatible schema) ──────────
+def init_db():
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS alert_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tourist_id TEXT,
+            severity TEXT,
+            zone_name TEXT,
+            latitude REAL,
+            longitude REAL,
+            message TEXT,
+            created_at TEXT
+        )
+    """)
+    conn.commit()
+    return conn
+
+# ── Haversine Geo-Fencing Logic ────────────────────────────────
+def haversine_m(lat1, lng1, lat2, lng2):
+    R = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * R * math.asin(math.sqrt(a))
+
+def check_geofences(lat, lng):
+    hits = []
+    for z in ZONES:
+        dist = haversine_m(lat, lng, z["lat"], z["lng"])
+        if dist <= z["radius_m"]:
+            hits.append((z, dist))
+    return hits
+
+# ── Telegram Bot API Alert ─────────────────────────────────────
+def send_telegram_alert(text):
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    payload = {"chat_id": TELEGRAM_CHAT_ID, "text": text, "parse_mode": "HTML"}
+    return requests.post(url, json=payload, timeout=10)
+
+# ── Tkinter Desktop GUI ────────────────────────────────────────
+class TouristSafetyApp(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("Smart Tourist Safety Monitoring")
+        self.geometry("480x320")
+        self.db = init_db()
+        self.lat_var = tk.StringVar(value="26.9239")
+        self.lng_var = tk.StringVar(value="75.8267")
+        self.status_var = tk.StringVar(value="Status: SAFE")
+
+        tk.Label(self, text="Tourist Latitude:").pack(pady=(14, 2))
+        tk.Entry(self, textvariable=self.lat_var, width=28).pack()
+        tk.Label(self, text="Tourist Longitude:").pack(pady=(8, 2))
+        tk.Entry(self, textvariable=self.lng_var, width=28).pack()
+        tk.Button(self, text="Check Geo-Fence", command=self.evaluate).pack(pady=12)
+        tk.Button(self, text="🚨 Trigger SOS", bg="#dc2626", fg="white", command=self.trigger_sos).pack()
+        tk.Label(self, textvariable=self.status_var, font=("Arial", 12, "bold")).pack(pady=16)
+
+    def evaluate(self):
+        lat, lng = float(self.lat_var.get()), float(self.lng_var.get())
+        hits = check_geofences(lat, lng)
+        if not hits:
+            self.status_var.set("Status: Outside Configured Zones")
+            return
+        zone, dist = hits[0]
+        self.status_var.set(f"{zone['type'].upper()}: {zone['name']} ({dist:.0f} m)")
+        if zone["type"] in ("caution", "restricted"):
+            gmap = f"https://maps.google.com/?q={lat},{lng}"
+            msg = f"ALERT: {zone['name']} breached ({lat:.5f}, {lng:.5f})\nMap: {gmap}"
+            self.db.execute(
+                "INSERT INTO alert_logs (tourist_id, severity, zone_name, latitude, longitude, message, created_at) VALUES (?,?,?,?,?,?,?)",
+                ("TR-101", zone["type"], zone["name"], lat, lng, msg, datetime.now().isoformat()),
+            )
+            self.db.commit()
+            messagebox.showwarning("Geo-Fence Alert", msg)
+
+    def trigger_sos(self):
+        lat, lng = float(self.lat_var.get()), float(self.lng_var.get())
+        msg = f"🚨 SOS EMERGENCY!\nCoords: {lat:.6f}, {lng:.6f}\nhttps://maps.google.com/?q={lat},{lng}"
+        messagebox.showerror("SOS Sent", msg)
+
+if __name__ == "__main__":
+    TouristSafetyApp().mainloop()</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Google Maps Embed / API Modal -->
+  <div id="gmap-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <span>🗺 Google Maps Live Visualization</span>
+        <button id="btn-close-gmap" class="btn sm">✕ Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="muted" id="gmap-modal-coords">Showing live location for active tourist.</div>
+        <div style="border-radius:10px;overflow:hidden;border:1px solid var(--border);height:320px;background:#e2e8f0;">
+          <iframe id="gmap-iframe" title="Google Maps Embed" width="100%" height="100%" style="border:0;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+        <div class="form-grid">
+          <div class="field full">
+            <label for="gmap-api-key">Optional Google Maps JavaScript / Embed API Key</label>
+            <input type="text" id="gmap-api-key" placeholder="Leave blank for keyless Google Maps embed or enter AIza..." />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <a id="gmap-external-btn" href="#" target="_blank" rel="noopener" class="btn primary" style="text-decoration:none;">↗ Open Full Google Maps</a>
+          <button id="btn-save-gmap-key" class="btn">Save Key &amp; Reload</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+  (function () {
+    "use strict";
+
+    // ── Constants & City Presets ─────────────────────────────────────────
+    const STORAGE_KEY = "safetrack_tourist_safety_v1";
+
+    const PRESETS = {
+      jaipur: {
+        name: "Jaipur Heritage Circuit",
+        center: [26.9245, 75.8267],
+        zoom: 15,
+        zones: [
+          { id: "Z-101", name: "Hawa Mahal Safe Plaza", type: "safe", lat: 26.9239, lng: 75.8267, radius: 340, active: true, desc: "Primary tourist hub with patrol desk and CCTV." },
+          { id: "Z-102", name: "Jantar Mantar Safe Zone", type: "safe", lat: 26.9247, lng: 75.8245, radius: 220, active: true, desc: "Verified heritage compound with medical aid." },
+          { id: "Z-103", name: "Dense Bazaar Caution Area", type: "caution", lat: 26.9212, lng: 75.8226, radius: 260, active: true, desc: "Heavy crowd & narrow lanes — keep belongings secure." },
+          { id: "Z-104", name: "Construction / Traffic Zone", type: "caution", lat: 26.9278, lng: 75.8305, radius: 230, active: true, desc: "Active roadwork; stay on pedestrian corridor." },
+          { id: "Z-105", name: "Steep Ridge Restricted Area", type: "restricted", lat: 26.9296, lng: 75.8222, radius: 240, active: true, desc: "Unfenced cliff & restricted forest buffer. Do not enter." }
+        ],
+        tourists: [
+          { id: "TR-101", name: "Aarav Sharma", phone: "+91-98100-11221", lat: 26.9239, lng: 75.8267, speed: 4.2, acc: 4.0, heading: 45, status: "safe", routeIdx: 0, route: [[26.9239,75.8267],[26.9255,75.8286],[26.9275,75.8301],[26.9288,75.8265],[26.9296,75.8228],[26.9272,75.8234],[26.9249,75.8246],[26.9222,75.8232],[26.9213,75.8249]] },
+          { id: "TR-102", name: "Elena Rostova", phone: "+44-7700-900421", lat: 26.9248, lng: 75.8246, speed: 3.1, acc: 5.2, heading: 120, status: "safe", routeIdx: 0, route: [[26.9248,75.8246],[26.9236,75.8256],[26.9225,75.8240],[26.9232,75.8224],[26.9250,75.8231],[26.9261,75.8250]] },
+          { id: "TR-103", name: "Kenji Sato", phone: "+81-90-4412-8820", lat: 26.9216, lng: 75.8231, speed: 4.8, acc: 6.1, heading: 270, status: "caution", routeIdx: 0, route: [[26.9216,75.8231],[26.9229,75.8254],[26.9244,75.8273],[26.9262,75.8290],[26.9249,75.8260]] }
+        ]
+      },
+      goa: {
+        name: "Goa Coastal Zone",
+        center: [15.5494, 73.7535],
+        zoom: 15,
+        zones: [
+          { id: "Z-201", name: "Calangute Lifeguard Safe Zone", type: "safe", lat: 15.5488, lng: 73.7540, radius: 340, active: true, desc: "Patrolled beach sector with lifeguard tower." },
+          { id: "Z-202", name: "High Surf Caution Belt", type: "caution", lat: 15.5522, lng: 73.7518, radius: 240, active: true, desc: "Strong tide advisory — avoid deep water." },
+          { id: "Z-203", name: "Rip Current Restricted Zone", type: "restricted", lat: 15.5542, lng: 73.7501, radius: 220, active: true, desc: "Red-flag rip current hazard. Swimming prohibited." }
+        ],
+        tourists: [
+          { id: "TR-101", name: "Aarav Sharma", phone: "+91-98100-11221", lat: 15.5488, lng: 73.7540, speed: 3.8, acc: 4.2, heading: 330, status: "safe", routeIdx: 0, route: [[15.5488,73.7540],[15.5506,73.7529],[15.5524,73.7517],[15.5540,73.7504],[15.5515,73.7524],[15.5492,73.7544]] },
+          { id: "TR-102", name: "Elena Rostova", phone: "+44-7700-900421", lat: 15.5476, lng: 73.7550, speed: 2.9, acc: 4.8, heading: 10, status: "safe", routeIdx: 0, route: [[15.5476,73.7550],[15.5495,73.7543],[15.5505,73.7536],[15.5482,73.7552]] },
+          { id: "TR-103", name: "Kenji Sato", phone: "+81-90-4412-8820", lat: 15.5520, lng: 73.7522, speed: 4.5, acc: 5.5, heading: 190, status: "caution", routeIdx: 0, route: [[15.5520,73.7522],[15.5502,73.7532],[15.5489,73.7541],[15.5512,73.7526]] }
+        ]
+      },
+      manali: {
+        name: "Manali Alpine Trail",
+        center: [32.2432, 77.1892],
+        zoom: 15,
+        zones: [
+          { id: "Z-301", name: "Mall Road Basecamp Safe", type: "safe", lat: 32.2432, lng: 77.1892, radius: 330, active: true, desc: "Town center with tourist police & clinic." },
+          { id: "Z-302", name: "Riverbank Caution Trail", type: "caution", lat: 32.2465, lng: 77.1920, radius: 240, active: true, desc: "Fast-flowing Beas River bank — slippery stones." },
+          { id: "Z-303", name: "Landslide Hazard Zone", type: "restricted", lat: 32.2484, lng: 77.1856, radius: 230, active: true, desc: "Active slope hazard. Restricted access." }
+        ],
+        tourists: [
+          { id: "TR-101", name: "Aarav Sharma", phone: "+91-98100-11221", lat: 32.2432, lng: 77.1892, speed: 3.6, acc: 5.0, heading: 60, status: "safe", routeIdx: 0, route: [[32.2432,77.1892],[32.2451,77.1908],[32.2466,77.1920],[32.2481,77.1870],[32.2483,77.1857],[32.2454,77.1876]] },
+          { id: "TR-102", name: "Elena Rostova", phone: "+44-7700-900421", lat: 32.2428, lng: 77.1886, speed: 2.5, acc: 4.9, heading: 100, status: "safe", routeIdx: 0, route: [[32.2428,77.1886],[32.2439,77.1898],[32.2442,77.1882],[32.2426,77.1889]] },
+          { id: "TR-103", name: "Kenji Sato", phone: "+81-90-4412-8820", lat: 32.2460, lng: 77.1912, speed: 4.1, acc: 6.4, heading: 220, status: "caution", routeIdx: 0, route: [[32.2460,77.1912],[32.2443,77.1900],[32.2433,77.1890],[32.2456,77.1909]] }
+        ]
+      }
+    };
+
+    // ── Application State ────────────────────────────────────────────────
+    let state = null;
+    let map = null;
+    let useFallbackCanvas = false;
+    let canvasView = { centerLat: 26.9245, centerLng: 75.8267, scale: 85000 };
+    let leafletLayers = { zones: {}, tourists: {}, trails: {} };
+    let simTimer = null;
+    let gpsWatchId = null;
+    let clickMoveMode = false;
+    let pickZoneCenterMode = false;
+    let activeAlertFilter = "all";
+    let activeDbTable = "location_logs";
+    let audioEnabled = true;
+    let lastZoneMembership = {}; // touristId -> Set(zoneIds)
+    let lastTgPayload = { note: "No alert dispatched yet." };
+
+    function defaultState(presetKey = "jaipur") {
+      const p = PRESETS[presetKey];
+      return {
+        preset: presetKey,
+        activeTouristId: "TR-101",
+        trackingMode: "simulation", // simulation | live_gps
+        simRunning: true,
+        simSpeed: 2,
+        zones: JSON.parse(JSON.stringify(p.zones)),
+        tourists: JSON.parse(JSON.stringify(p.tourists)).map(t => ({ ...t, trail: [[t.lat, t.lng]] })),
+        locationLogs: [],
+        alerts: [
+          {
+            id: uid("ALT"),
+            ts: new Date().toISOString(),
+            severity: "safe",
+            touristId: "TR-101",
+            touristName: "Aarav Sharma",
+            zoneName: p.zones[0].name,
+            lat: p.tourists[0].lat,
+            lng: p.tourists[0].lng,
+            message: `Monitoring initialized for ${p.name}. All geo-fence engines active.`,
+            tgStatus: "SYSTEM",
+            resolved: true
+          }
+        ],
+        telegram: {
+          token: "",
+          chatId: "",
+          autoRestricted: true,
+          autoCaution: true,
+          autoSos: true,
+          liveEnabled: false
+        },
+        gmapApiKey: ""
+      };
+    }
+
+    function uid(prefix) {
+      return `${prefix}-${Date.now().toString(36).slice(-4).toUpperCase()}${Math.floor(Math.random()*90+10)}`;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.zones) && Array.isArray(parsed.tourists)) {
+            return parsed;
+          }
+        }
+      } catch (e) { /* ignore storage errors */ }
+      return defaultState("jaipur");
+    }
+
+    function saveState() {
+      try {
+        // Keep logs bounded for fast localStorage
+        if (state.locationLogs.length > 400) state.locationLogs = state.locationLogs.slice(-400);
+        if (state.alerts.length > 200) state.alerts = state.alerts.slice(-200);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) { /* quota ignore */ }
+    }
+
+    // ── Geo Math (Haversine) ─────────────────────────────────────────────
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const p1 = toRad(lat1), p2 = toRad(lat2);
+      const dp = toRad(lat2 - lat1), dl = toRad(lng2 - lng1);
+      const a = Math.sin(dp/2)**2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl/2)**2;
+      return 2 * R * Math.asin(Math.sqrt(Math.min(1, a)));
+    }
+
+    function bearingDeg(lat1, lng1, lat2, lng2) {
+      const toRad = d => d * Math.PI / 180;
+      const dl = toRad(lng2 - lng1);
+      const y = Math.sin(dl) * Math.cos(toRad(lat2));
+      const x = Math.cos(toRad(lat1))*Math.sin(toRad(lat2)) - Math.sin(toRad(lat1))*Math.cos(toRad(lat2))*Math.cos(dl);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    function getActiveTourist() {
+      return state.tourists.find(t => t.id === state.activeTouristId) || state.tourists[0];
+    }
+
+    function evaluateTouristZones(tourist, triggerAlerts = true) {
+      const activeZones = state.zones.filter(z => z.active);
+      const results = activeZones.map(z => {
+        const dist = haversineMeters(tourist.lat, tourist.lng, z.lat, z.lng);
+        return { zone: z, dist, inside: dist <= z.radius };
+      }).sort((a, b) => a.dist - b.dist);
+
+      const insideZones = results.filter(r => r.inside);
+      const prevSet = lastZoneMembership[tourist.id] || new Set();
+      const currSet = new Set(insideZones.map(r => r.zone.id));
+
+      // Highest severity currently occupied
+      let newStatus = "outside";
+      if (insideZones.some(r => r.zone.type === "restricted")) newStatus = "restricted";
+      else if (insideZones.some(r => r.zone.type === "caution")) newStatus = "caution";
+      else if (insideZones.some(r => r.zone.type === "safe")) newStatus = "safe";
+
+      // Preserve active SOS if unresolved for this tourist
+      const hasActiveSos = state.alerts.some(a => !a.resolved && a.severity === "sos" && a.touristId === tourist.id);
+      tourist.status = hasActiveSos ? "sos" : (newStatus === "outside" ? "caution" : newStatus);
+
+      if (triggerAlerts && lastZoneMembership[tourist.id]) {
+        for (const hit of insideZones) {
+          if (!prevSet.has(hit.zone.id)) {
+            if (hit.zone.type === "restricted") {
+              createAlert({
+                severity: "restricted",
+                tourist,
+                zoneName: hit.zone.name,
+                message: `BREACH: Entered restricted zone "${hit.zone.name}" (${hit.dist.toFixed(0)}m from center). ${hit.zone.desc || ""}`.trim(),
+                autoTg: state.telegram.autoRestricted
+              });
+            } else if (hit.zone.type === "caution") {
+              createAlert({
+                severity: "caution",
+                tourist,
+                zoneName: hit.zone.name,
+                message: `CAUTION: Entered advisory zone "${hit.zone.name}". ${hit.zone.desc || ""}`.trim(),
+                autoTg: state.telegram.autoCaution
+              });
+            } else {
+              createAlert({
+                severity: "safe",
+                tourist,
+                zoneName: hit.zone.name,
+                message: `CHECK-IN: Tourist safely entered "${hit.zone.name}".`,
+                autoTg: false,
+                resolved: true
+              });
+            }
+          }
+        }
+        // Exited safe zone notice if now completely outside all zones
+        for (const prevId of prevSet) {
+          if (!currSet.has(prevId)) {
+            const z = state.zones.find(item => item.id === prevId);
+            if (z && z.type === "safe" && insideZones.length === 0) {
+              createAlert({
+                severity: "caution",
+                tourist,
+                zoneName: z.name,
+                message: `EXITED: Left safe zone "${z.name}" and is now outside monitored safe corridors.`,
+                autoTg: state.telegram.autoCaution
+              });
+            }
+          }
+        }
+      }
+
+      lastZoneMembership[tourist.id] = currSet;
+      return { results, insideZones };
+    }
+
+    function recordLocationLog(tourist, source) {
+      state.locationLogs.push({
+        id: uid("LOC"),
+        ts: new Date().toISOString(),
+        touristId: tourist.id,
+        touristName: tourist.name,
+        lat: Number(tourist.lat.toFixed(6)),
+        lng: Number(tourist.lng.toFixed(6)),
+        speed: Number((tourist.speed || 0).toFixed(1)),
+        acc: Number((tourist.acc || 4.5).toFixed(1)),
+        status: tourist.status,
+        source: source || state.trackingMode
+      });
+    }
+
+    // ── Alerts & Telegram Bot API ────────────────────────────────────────
+    function playChime(severity) {
+      if (!audioEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        if (severity === "sos" || severity === "restricted") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.setValueAtTime(660, now + 0.14);
+          osc.frequency.setValueAtTime(880, now + 0.28);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+          osc.start(now);
+          osc.stop(now + 0.5);
+        } else if (severity === "caution") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(520, now);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        }
+      } catch (e) { /* audio blocked before gesture */ }
+    }
+
+    function showToast(title, body, kind = "info") {
+      const stack = document.getElementById("toast-stack");
+      const el = document.createElement("div");
+      el.className = `toast ${kind}`;
+      el.innerHTML = `<strong>${escapeHtml(title)}</strong><div>${escapeHtml(body)}</div>`;
+      stack.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity 0.25s"; setTimeout(() => el.remove(), 260); }, 4500);
+    }
+
+    function buildTelegramPayload(alert) {
+      const emoji = alert.severity === "sos" ? "🚨" : alert.severity === "restricted" ? "⛔" : alert.severity === "caution" ? "⚠️" : "✅";
+      const gmapUrl = `https://maps.google.com/?q=${alert.lat.toFixed(6)},${alert.lng.toFixed(6)}`;
+      const text = [
+        `${emoji} <b>SafeTrack ${alert.severity.toUpperCase()} ALERT</b>`,
+        `<b>Tourist:</b> ${alert.touristName} (${alert.touristId})`,
+        `<b>Zone:</b> ${alert.zoneName}`,
+        `<b>Details:</b> ${alert.message}`,
+        `<b>Coords:</b> <code>${alert.lat.toFixed(6)}, ${alert.lng.toFixed(6)}</code>`,
+        `<b>Time:</b> ${new Date(alert.ts).toLocaleString()}`,
+        `<b>Map:</b> ${gmapUrl}`
+      ].join("\n");
+      return {
+        endpoint: state.telegram.token
+          ? `https://api.telegram.org/bot${state.telegram.token.slice(0, 8)}.../sendMessage`
+          : "https://api.telegram.org/bot<BOT_TOKEN>/sendMessage",
+        body: {
+          chat_id: state.telegram.chatId || "<CHAT_ID>",
+          parse_mode: "HTML",
+          disable_web_page_preview: false,
+          text
+        }
+      };
+    }
+
+    async function dispatchTelegram(alert) {
+      const payload = buildTelegramPayload(alert);
+      lastTgPayload = payload;
+      updateTelegramPreview();
+
+      if (state.telegram.liveEnabled && state.telegram.token && state.telegram.chatId) {
+        const url = `https://api.telegram.org/bot${state.telegram.token}/sendMessage`;
+        try {
+          const resp = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload.body)
+          });
+          if (resp.ok) {
+            alert.tgStatus = "SENT LIVE";
+            setTgStatus(`✓ Live Telegram alert sent (${new Date().toLocaleTimeString()}).`);
+          } else {
+            alert.tgStatus = `HTTP ${resp.status}`;
+            setTgStatus(`⚠ Telegram API returned HTTP ${resp.status}. Check Bot Token / Chat ID.`);
+          }
+        } catch (err) {
+          alert.tgStatus = "NET/CORS ERR";
+          setTgStatus(`⚠ Could not reach api.telegram.org (${err.message}).`);
+        }
+      } else {
+        alert.tgStatus = "DEMO LOGGED";
+        setTgStatus(`Simulated Telegram dispatch logged (${new Date().toLocaleTimeString()}). Configure Bot Token to send live.`);
+      }
+      saveState();
+      renderAlertsView();
+      renderDashboardUI();
+    }
+
+    function setTgStatus(msg) {
+      const el = document.getElementById("tg-dispatch-status");
+      if (el) el.textContent = msg;
+    }
+
+    function createAlert({ severity, tourist, zoneName, message, autoTg = false, resolved = false }) {
+      const alert = {
+        id: uid("ALT"),
+        ts: new Date().toISOString(),
+        severity,
+        touristId: tourist.id,
+        touristName: tourist.name,
+        zoneName: zoneName || "Open Corridor",
+        lat: Number(tourist.lat.toFixed(6)),
+        lng: Number(tourist.lng.toFixed(6)),
+        message,
+        tgStatus: autoTg ? "PENDING" : "SKIPPED",
+        resolved
+      };
+      state.alerts.unshift(alert);
+      saveState();
+
+      const kind = severity === "sos" || severity === "restricted" ? "danger" : severity === "caution" ? "caution" : "safe";
+      if (severity !== "safe") {
+        playChime(severity);
+        showToast(`${severity.toUpperCase()} — ${tourist.name}`, message, kind);
+      } else if (tourist.id === state.activeTouristId) {
+        showToast(`Safe Zone — ${tourist.name}`, message, "safe");
+      }
+
+      if (autoTg) {
+        dispatchTelegram(alert);
+      } else {
+        lastTgPayload = buildTelegramPayload(alert);
+        updateTelegramPreview();
+      }
+      renderAll();
+    }
+
+    // ── Map Engine (Leaflet + Offline Canvas Fallback) ───────────────────
+    function initMap() {
+      const preset = PRESETS[state.preset] || PRESETS.jaipur;
+      if (typeof window.L !== "undefined") {
+        try {
+          map = L.map("map", { zoomControl: true }).setView(preset.center, preset.zoom);
+          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "&copy; OpenStreetMap contributors",
+            maxZoom: 19
+          }).addTo(map);
+
+          map.on("mousemove", (e) => {
+            document.getElementById("map-cursor-coords").textContent =
+              `Lat: ${e.latlng.lat.toFixed(6)}, Lng: ${e.latlng.lng.toFixed(6)}`;
+          });
+          map.on("click", (e) => handleMapClick(e.latlng.lat, e.latlng.lng));
+          syncMapLayers();
+          return;
+        } catch (err) {
+          console.warn("Leaflet failed, switching to canvas fallback", err);
+        }
+      }
+      // Fallback tactical canvas
+      useFallbackCanvas = true;
+      document.getElementById("map").style.display = "none";
+      const canvas = document.getElementById("fallback-canvas");
+      canvas.style.display = "block";
+      document.getElementById("fallback-note").style.display = "block";
+      canvasView.centerLat = preset.center[0];
+      canvasView.centerLng = preset.center[1];
+      canvas.addEventListener("click", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const ll = canvasPxToLatLng(e.clientX - rect.left, e.clientY - rect.top, canvas);
+        handleMapClick(ll.lat, ll.lng);
+      });
+      window.addEventListener("resize", drawFallbackCanvas);
+      drawFallbackCanvas();
+    }
+
+    function handleMapClick(lat, lng) {
+      if (pickZoneCenterMode) {
+        document.getElementById("zone-lat").value = lat.toFixed(6);
+        document.getElementById("zone-lng").value = lng.toFixed(6);
+        pickZoneCenterMode = false;
+        showToast("Zone Center Picked", `${lat.toFixed(5)}, ${lng.toFixed(5)} loaded into Geo-Fence form.`, "info");
+        switchView("geofences");
+        return;
+      }
+      if (clickMoveMode) {
+        const t = getActiveTourist();
+        moveTouristTo(t, lat, lng, 5.4, "manual_click");
+        clickMoveMode = false;
+        document.getElementById("btn-click-move").classList.remove("active-mode");
+        showToast("Tourist Repositioned", `${t.name} moved to ${lat.toFixed(5)}, ${lng.toFixed(5)}.`, "info");
+      }
+    }
+
+    function zoneColor(type) {
+      if (type === "safe") return "#059669";
+      if (type === "caution") return "#d97706";
+      return "#dc2626";
+    }
+
+    function syncMapLayers() {
+      if (useFallbackCanvas) {
+        drawFallbackCanvas();
+        return;
+      }
+      if (!map) return;
+
+      // Sync geofence circles
+      const existingZoneIds = new Set(Object.keys(leafletLayers.zones));
+      const activeIds = new Set();
+      state.zones.forEach(z => {
+        activeIds.add(z.id);
+        const color = zoneColor(z.type);
+        const opts = {
+          color,
+          fillColor: color,
+          fillOpacity: z.active ? 0.18 : 0.04,
+          weight: z.active ? 2.2 : 1,
+          dashArray: z.active ? (z.type === "caution" ? "6 4" : null) : "3 6"
+        };
+        if (leafletLayers.zones[z.id]) {
+          leafletLayers.zones[z.id].setLatLng([z.lat, z.lng]).setRadius(z.radius).setStyle(opts);
+        } else {
+          const c = L.circle([z.lat, z.lng], { radius: z.radius, ...opts }).addTo(map);
+          c.bindTooltip(`<b>${escapeHtml(z.name)}</b><br>${z.type.toUpperCase()} • ${z.radius}m`);
+          leafletLayers.zones[z.id] = c;
+        }
+      });
+      existingZoneIds.forEach(id => {
+        if (!activeIds.has(id)) {
+          map.removeLayer(leafletLayers.zones[id]);
+          delete leafletLayers.zones[id];
+        }
+      });
+
+      // Sync tourist trails & markers
+      state.tourists.forEach(t => {
+        const trail = (t.trail || []).slice(-80);
+        const isActive = t.id === state.activeTouristId;
+        const trailColor = isActive ? "#2563eb" : "#64748b";
+        if (leafletLayers.trails[t.id]) {
+          leafletLayers.trails[t.id].setLatLngs(trail).setStyle({ color: trailColor, weight: isActive ? 3.5 : 2, opacity: isActive ? 0.85 : 0.45 });
+        } else {
+          leafletLayers.trails[t.id] = L.polyline(trail, { color: trailColor, weight: 3, opacity: 0.7 }).addTo(map);
+        }
+
+        const pinClass = t.status === "sos" ? "sos" : t.status === "restricted" ? "restricted" : t.status === "caution" ? "caution" : "safe";
+        const initials = t.id.replace("TR-", "");
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="tourist-marker-pin ${pinClass}" style="${isActive ? 'transform:scale(1.15);box-shadow:0 0 0 4px rgba(37,99,235,0.35);' : 'opacity:0.86;'}">${escapeHtml(initials)}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        if (leafletLayers.tourists[t.id]) {
+          leafletLayers.tourists[t.id].setLatLng([t.lat, t.lng]).setIcon(icon);
+        } else {
+          const m = L.marker([t.lat, t.lng], { icon }).addTo(map);
+          m.on("click", () => {
+            state.activeTouristId = t.id;
+            saveState();
+            renderAll();
+          });
+          m.bindTooltip(`${escapeHtml(t.name)} (${t.id})`);
+          leafletLayers.tourists[t.id] = m;
+        }
+      });
+    }
+
+    function fitAllZones() {
+      if (useFallbackCanvas) {
+        const preset = PRESETS[state.preset] || PRESETS.jaipur;
+        canvasView.centerLat = preset.center[0];
+        canvasView.centerLng = preset.center[1];
+        drawFallbackCanvas();
+        return;
+      }
+      if (!map || state.zones.length === 0) return;
+      const group = L.featureGroup(Object.values(leafletLayers.zones));
+      map.fitBounds(group.getBounds().pad(0.25));
+    }
+
+    function centerOnTourist(t) {
+      if (useFallbackCanvas) {
+        canvasView.centerLat = t.lat;
+        canvasView.centerLng = t.lng;
+        drawFallbackCanvas();
+      } else if (map) {
+        map.panTo([t.lat, t.lng], { animate: true });
+      }
+    }
+
+    // Fallback Canvas Math
+    function latLngToCanvasPx(lat, lng, canvas) {
+      const w = canvas.clientWidth || 800, h = canvas.clientHeight || 500;
+      const cosLat = Math.cos(canvasView.centerLat * Math.PI / 180);
+      const x = w / 2 + (lng - canvasView.centerLng) * canvasView.scale * cosLat;
+      const y = h / 2 - (lat - canvasView.centerLat) * canvasView.scale;
+      return { x, y };
+    }
+    function canvasPxToLatLng(x, y, canvas) {
+      const w = canvas.clientWidth || 800, h = canvas.clientHeight || 500;
+      const cosLat = Math.cos(canvasView.centerLat * Math.PI / 180);
+      const lng = canvasView.centerLng + (x - w / 2) / (canvasView.scale * cosLat);
+      const lat = canvasView.centerLat - (y - h / 2) / canvasView.scale;
+      return { lat, lng };
+    }
+    function drawFallbackCanvas() {
+      const canvas = document.getElementById("fallback-canvas");
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || 800, h = canvas.clientHeight || 500;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = "#e8eef5";
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle grid
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y < h; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+      // Zones
+      const metersToPx = canvasView.scale / 111320;
+      state.zones.forEach(z => {
+        const pt = latLngToCanvasPx(z.lat, z.lng, canvas);
+        const r = Math.max(8, z.radius * metersToPx);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+        const col = zoneColor(z.type);
+        ctx.fillStyle = z.active ? (z.type === "safe" ? "rgba(5,150,105,0.2)" : z.type === "caution" ? "rgba(217,119,6,0.2)" : "rgba(220,38,38,0.22)") : "rgba(148,163,184,0.1)";
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "600 11px Inter, sans-serif";
+        ctx.fillText(z.name, pt.x - r/2, pt.y - r - 5);
+      });
+
+      // Trails & tourists
+      state.tourists.forEach(t => {
+        const trail = t.trail || [];
+        if (trail.length > 1) {
+          ctx.beginPath();
+          trail.forEach((p, idx) => {
+            const pt = latLngToCanvasPx(p[0], p[1], canvas);
+            if (idx === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.strokeStyle = t.id === state.activeTouristId ? "#2563eb" : "#64748b";
+          ctx.lineWidth = t.id === state.activeTouristId ? 3 : 1.5;
+          ctx.stroke();
+        }
+        const pt = latLngToCanvasPx(t.lat, t.lng, canvas);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 12, 0, Math.PI * 2);
+        ctx.fillStyle = zoneColor(t.status === "sos" ? "restricted" : t.status);
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.font = "700 10px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(t.id.replace("TR-", ""), pt.x, pt.y + 3.5);
+        ctx.textAlign = "left";
+      });
+    }
+
+    // ── Movement / Simulation / Live GPS ─────────────────────────────────
+    function moveTouristTo(tourist, lat, lng, speed, source) {
+      tourist.heading = bearingDeg(tourist.lat, tourist.lng, lat, lng);
+      tourist.lat = lat;
+      tourist.lng = lng;
+      tourist.speed = speed;
+      if (!Array.isArray(tourist.trail)) tourist.trail = [];
+      tourist.trail.push([lat, lng]);
+      if (tourist.trail.length > 120) tourist.trail.shift();
+
+      evaluateTouristZones(tourist, true);
+      recordLocationLog(tourist, source);
+      saveState();
+      syncMapLayers();
+      renderDashboardUI();
+      if (document.getElementById("view-geofences").classList.contains("active")) renderGeoFenceTable();
+      if (document.getElementById("view-database").classList.contains("active")) renderDatabaseView();
+    }
+
+    function tickSimulation() {
+      if (state.trackingMode !== "simulation" || !state.simRunning) return;
+      state.tourists.forEach(t => {
+        if (!t.route || t.route.length < 2) return;
+        const target = t.route[t.routeIdx % t.route.length];
+        const dist = haversineMeters(t.lat, t.lng, target[0], target[1]);
+        const stepMeters = 28 * state.simSpeed;
+        if (dist <= stepMeters) {
+          t.routeIdx = (t.routeIdx + 1) % t.route.length;
+          moveTouristTo(t, target[0], target[1], 3.2 + Math.random() * 2.2, "simulation");
+        } else {
+          const frac = stepMeters / dist;
+          const nextLat = t.lat + (target[0] - t.lat) * frac;
+          const nextLng = t.lng + (target[1] - t.lng) * frac;
+          moveTouristTo(t, nextLat, nextLng, 3.4 + Math.random() * 2.0, "simulation");
+        }
+      });
+    }
+
+    function restartSimTimer() {
+      if (simTimer) clearInterval(simTimer);
+      simTimer = setInterval(tickSimulation, 1800);
+    }
+
+    function toggleLiveGPS() {
+      const btn = document.getElementById("btn-live-gps");
+      if (state.trackingMode === "live_gps") {
+        if (gpsWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(gpsWatchId);
+        gpsWatchId = null;
+        state.trackingMode = "simulation";
+        btn.classList.remove("active-mode");
+        btn.textContent = "📡 Live GPS";
+        showToast("Simulation Resumed", "Switched back to simulated GPS tracking.", "info");
+        renderDashboardUI();
+        return;
+      }
+      if (!navigator.geolocation) {
+        showToast("GPS Unavailable", "Your browser does not support Geolocation API.", "danger");
+        return;
+      }
+      state.trackingMode = "live_gps";
+      btn.classList.add("active-mode");
+      btn.textContent = "📡 Live GPS On";
+      showToast("Requesting GPS...", "Allow location access to track your live device position.", "info");
+
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const t = getActiveTourist();
+          t.acc = pos.coords.accuracy || 5;
+          const spdKmh = pos.coords.speed ? pos.coords.speed * 3.6 : 0;
+          moveTouristTo(t, pos.coords.latitude, pos.coords.longitude, spdKmh, "live_gps");
+          centerOnTourist(t);
+        },
+        (err) => {
+          showToast("GPS Error", err.message || "Could not read device location.", "danger");
+          state.trackingMode = "simulation";
+          btn.classList.remove("active-mode");
+          btn.textContent = "📡 Live GPS";
+          renderDashboardUI();
+        },
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+      );
+      renderDashboardUI();
+    }
+
+    // ── Rendering Functions ──────────────────────────────────────────────
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function renderAll() {
+      renderDashboardUI();
+      renderGeoFenceTable();
+      renderAlertsView();
+      renderDatabaseView();
+      syncHeaderAndSidebar();
+      syncMapLayers();
+    }
+
+    function syncHeaderAndSidebar() {
+      const t = getActiveTourist();
+      const pill = document.getElementById("header-zone-pill");
+      const text = document.getElementById("header-zone-text");
+      pill.className = "status-pill";
+      if (t.status === "sos") { pill.classList.add("danger"); text.textContent = "SOS EMERGENCY"; }
+      else if (t.status === "restricted") { pill.classList.add("danger"); text.textContent = "RESTRICTED BREACH"; }
+      else if (t.status === "caution") { pill.classList.add("caution"); text.textContent = "CAUTION ZONE"; }
+      else { pill.classList.add("safe"); text.textContent = "SAFE ZONE"; }
+
+      document.getElementById("header-mode-text").textContent =
+        state.trackingMode === "live_gps" ? "LIVE GPS" : (state.simRunning ? "SIMULATION" : "PAUSED");
+
+      document.getElementById("nav-zone-count").textContent = state.zones.filter(z => z.active).length;
+      const unresolvedCount = state.alerts.filter(a => !a.resolved && a.severity !== "safe").length;
+      const alertBadge = document.getElementById("nav-alert-count");
+      alertBadge.textContent = unresolvedCount;
+      alertBadge.className = "nav-badge" + (unresolvedCount > 0 ? " danger" : "");
+
+      // Emergency Banner
+      const urgent = state.alerts.find(a => !a.resolved && (a.severity === "sos" || a.severity === "restricted"));
+      const banner = document.getElementById("sos-banner");
+      if (urgent) {
+        banner.classList.add("visible");
+        document.getElementById("sos-banner-text").textContent =
+          `🚨 ${urgent.severity.toUpperCase()} — ${urgent.touristName}: ${urgent.message}`;
+        banner.dataset.alertId = urgent.id;
+        banner.dataset.lat = urgent.lat;
+        banner.dataset.lng = urgent.lng;
+      } else {
+        banner.classList.remove("visible");
+      }
+
+      // Telegram sidebar status
+      const isLive = state.telegram.liveEnabled && state.telegram.token && state.telegram.chatId;
+      document.getElementById("sidebar-tg-status").textContent = isLive ? "● Live Bot Connected" : "○ Demo Mode (offline preview)";
+      const tgBadge = document.getElementById("tg-config-badge");
+      tgBadge.textContent = isLive ? "Live Bot Active" : "Demo Mode";
+      tgBadge.className = "badge " + (isLive ? "safe" : "neutral");
+    }
+
+    function renderDashboardUI() {
+      const t = getActiveTourist();
+      const tabs = document.getElementById("tourist-tabs");
+      tabs.innerHTML = state.tourists.map(tr => {
+        const dotCls = tr.status === "sos" ? "sos" : tr.status;
+        return `<button class="tourist-tab ${tr.id === t.id ? "active" : ""}" data-tid="${escapeHtml(tr.id)}">
+          <span class="t-id"><span class="t-dot ${dotCls}"></span>${escapeHtml(tr.id)}</span>
+          <span class="t-name">${escapeHtml(tr.name.split(" ")[0])}</span>
+        </button>`;
+      }).join("");
+      tabs.querySelectorAll(".tourist-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.activeTouristId = btn.dataset.tid;
+          saveState();
+          renderAll();
+          centerOnTourist(getActiveTourist());
+        });
+      });
+
+      const badge = document.getElementById("tourist-status-badge");
+      badge.className = "badge " + (t.status === "sos" ? "sos" : t.status);
+      badge.textContent = t.status.toUpperCase();
+
+      document.getElementById("tel-lat").textContent = t.lat.toFixed(6);
+      document.getElementById("tel-lng").textContent = t.lng.toFixed(6);
+      document.getElementById("tel-speed").textContent = `${(t.speed || 0).toFixed(1)} km/h`;
+      document.getElementById("tel-acc").textContent = `±${(t.acc || 4.5).toFixed(1)} m`;
+      document.getElementById("tel-gmap-link").href = `https://maps.google.com/?q=${t.lat.toFixed(6)},${t.lng.toFixed(6)}`;
+
+      const { results, insideZones } = evaluateTouristZones(t, false);
+      const summary = document.getElementById("tel-zone-summary");
+      if (insideZones.length > 0) {
+        summary.innerHTML = `Currently inside <strong>${escapeHtml(insideZones.map(x => x.zone.name).join(", "))}</strong>.`;
+      } else if (results.length > 0) {
+        summary.innerHTML = `Outside all zones. Nearest: <strong>${escapeHtml(results[0].zone.name)}</strong> (${results[0].dist.toFixed(0)}m away).`;
+      } else {
+        summary.textContent = "No active geo-fences configured.";
+      }
+
+      // Proximity meters
+      const meterEl = document.getElementById("zone-meter-list");
+      meterEl.innerHTML = results.slice(0, 5).map(({ zone, dist, inside }) => {
+        const pct = Math.max(4, Math.min(100, Math.round((1 - Math.max(0, dist - zone.radius) / 700) * 100)));
+        const col = zoneColor(zone.type);
+        return `<div class="zone-meter ${inside ? `inside ${zone.type}` : ""}" data-zid="${escapeHtml(zone.id)}">
+          <div class="zm-top">
+            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(zone.name)}</span>
+            <span class="badge ${zone.type}">${inside ? "INSIDE" : zone.type}</span>
+          </div>
+          <div class="zm-sub">
+            <span>Dist: ${dist.toFixed(0)} m</span>
+            <span>Radius: ${zone.radius} m</span>
+          </div>
+          <div class="progress"><span style="width:${inside ? 100 : pct}%;background:${col};"></span></div>
+        </div>`;
+      }).join("") || `<div class="muted">Add a geo-fence in the Geo-Fences tab.</div>`;
+
+      meterEl.querySelectorAll(".zone-meter").forEach(el => {
+        el.addEventListener("click", () => {
+          const z = state.zones.find(item => item.id === el.dataset.zid);
+          if (z) {
+            if (useFallbackCanvas) { canvasView.centerLat = z.lat; canvasView.centerLng = z.lng; drawFallbackCanvas(); }
+            else if (map) map.panTo([z.lat, z.lng]);
+          }
+        });
+      });
+
+      // Dashboard recent alerts
+      const feed = document.getElementById("dashboard-alert-feed");
+      feed.innerHTML = state.alerts.slice(0, 4).map(a => `
+        <div class="feed-item ${escapeHtml(a.severity)}">
+          <div style="font-weight:600;">${escapeHtml(a.touristName)} • ${escapeHtml(a.severity.toUpperCase())}</div>
+          <div style="color:var(--text-muted);margin-top:2px;">${escapeHtml(a.message)}</div>
+          <div class="feed-meta"><span>${new Date(a.ts).toLocaleTimeString()}</span><span>${escapeHtml(a.tgStatus)}</span></div>
+        </div>
+      `).join("");
+
+      const simBtn = document.getElementById("btn-sim-toggle");
+      simBtn.textContent = state.simRunning ? "⏸ Pause Sim" : "▶ Resume Sim";
+    }
+
+    function renderGeoFenceTable() {
+      const tbody = document.getElementById("geofence-table-body");
+      const t = getActiveTourist();
+      tbody.innerHTML = state.zones.map(z => {
+        const dist = haversineMeters(t.lat, t.lng, z.lat, z.lng);
+        const inside = z.active && dist <= z.radius;
+        return `<tr>
+          <td><strong>${escapeHtml(z.name)}</strong><div class="muted">${escapeHtml(z.desc || "")}</div></td>
+          <td><span class="badge ${z.type}">${escapeHtml(z.type)}</span></td>
+          <td class="mono" style="font-size:11.5px;">${z.lat.toFixed(5)}, ${z.lng.toFixed(5)}</td>
+          <td class="mono">${z.radius} m</td>
+          <td class="mono">${dist.toFixed(0)} m ${inside ? '<span class="badge danger" style="margin-left:4px;">INSIDE</span>' : ''}</td>
+          <td>${z.active ? '<span class="badge safe">Active</span>' : '<span class="badge neutral">Paused</span>'}</td>
+          <td>
+            <div style="display:flex;gap:5px;">
+              <button class="btn sm" data-zaction="toggle" data-zid="${z.id}">${z.active ? "Disable" : "Enable"}</button>
+              <button class="btn sm" data-zaction="edit" data-zid="${z.id}">Edit</button>
+              <button class="btn sm ghost-danger" data-zaction="delete" data-zid="${z.id}">Delete</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join("");
+
+      tbody.querySelectorAll("button[data-zaction]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.zid;
+          const action = btn.dataset.zaction;
+          const z = state.zones.find(x => x.id === id);
+          if (!z) return;
+          if (action === "toggle") { z.active = !z.active; saveState(); renderAll(); }
+          else if (action === "delete") { state.zones = state.zones.filter(x => x.id !== id); saveState(); renderAll(); showToast("Zone Deleted", `Removed ${z.name}.`, "info"); }
+          else if (action === "edit") {
+            document.getElementById("zone-id").value = z.id;
+            document.getElementById("zone-name").value = z.name;
+            document.getElementById("zone-type").value = z.type;
+            document.getElementById("zone-radius").value = z.radius;
+            document.getElementById("zone-lat").value = z.lat;
+            document.getElementById("zone-lng").value = z.lng;
+            document.getElementById("zone-desc").value = z.desc || "";
+            document.getElementById("zone-form-title").textContent = `✏️ Editing: ${z.name}`;
+            document.getElementById("btn-zone-form-reset").style.display = "inline-flex";
+          }
+        });
+      });
+    }
+
+    function renderAlertsView() {
+      const tbody = document.getElementById("alerts-table-body");
+      const filtered = state.alerts.filter(a => activeAlertFilter === "all" || a.severity === activeAlertFilter);
+      tbody.innerHTML = filtered.map(a => `
+        <tr>
+          <td class="mono" style="font-size:11.5px;white-space:nowrap;">${new Date(a.ts).toLocaleString()}</td>
+          <td><span class="badge ${escapeHtml(a.severity)}">${escapeHtml(a.severity)}</span></td>
+          <td><strong>${escapeHtml(a.touristName)}</strong><div class="mono muted">${escapeHtml(a.touristId)}</div></td>
+          <td><div>${escapeHtml(a.message)}</div><div class="mono muted">${a.lat.toFixed(5)}, ${a.lng.toFixed(5)} • <a href="https://maps.google.com/?q=${a.lat},${a.lng}" target="_blank" rel="noopener">Maps</a></div></td>
+          <td><span class="badge ${a.tgStatus === "SENT LIVE" ? "safe" : "neutral"}">${escapeHtml(a.tgStatus)}</span></td>
+          <td>${a.resolved ? '<span class="badge safe">Resolved</span>' : '<span class="badge danger">Active</span>'}</td>
+          <td>${a.resolved ? '—' : `<button class="btn sm" data-resolve-id="${a.id}">Acknowledge</button>`}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="7" class="muted" style="text-align:center;padding:18px;">No alerts matching this filter.</td></tr>`;
+
+      tbody.querySelectorAll("button[data-resolve-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const a = state.alerts.find(item => item.id === btn.dataset.resolveId);
+          if (a) { a.resolved = true; evaluateTouristZones(getActiveTourist(), false); saveState(); renderAll(); }
+        });
+      });
+
+      updateTelegramPreview();
+    }
+
+    function updateTelegramPreview() {
+      const el = document.getElementById("tg-payload-preview");
+      if (el) el.textContent = JSON.stringify(lastTgPayload, null, 2);
+    }
+
+    // ── Database & SQL / CSV / JSON Exports ──────────────────────────────
+    function buildSqlDump() {
+      const escSql = v => `'${String(v ?? "").replace(/'/g, "''")}'`;
+      const lines = [
+        "-- SafeTrack Smart Tourist Safety Monitoring",
+        `-- Generated: ${new Date().toISOString()}`,
+        "-- Compatible with SQLite 3 and MySQL 8+",
+        "",
+        "CREATE TABLE IF NOT EXISTS tourists (",
+        "  id VARCHAR(32) PRIMARY KEY,",
+        "  name VARCHAR(120) NOT NULL,",
+        "  phone VARCHAR(40),",
+        "  latitude DECIMAL(10,6),",
+        "  longitude DECIMAL(10,6),",
+        "  status VARCHAR(24)",
+        ");",
+        "",
+        "CREATE TABLE IF NOT EXISTS geofence_zones (",
+        "  id VARCHAR(32) PRIMARY KEY,",
+        "  name VARCHAR(150) NOT NULL,",
+        "  zone_type VARCHAR(24) NOT NULL,",
+        "  latitude DECIMAL(10,6) NOT NULL,",
+        "  longitude DECIMAL(10,6) NOT NULL,",
+        "  radius_m INT NOT NULL,",
+        "  active INT DEFAULT 1,",
+        "  description TEXT",
+        ");",
+        "",
+        "CREATE TABLE IF NOT EXISTS location_logs (",
+        "  id VARCHAR(32) PRIMARY KEY,",
+        "  tourist_id VARCHAR(32) NOT NULL,",
+        "  latitude DECIMAL(10,6) NOT NULL,",
+        "  longitude DECIMAL(10,6) NOT NULL,",
+        "  speed_kmh DECIMAL(6,2),",
+        "  accuracy_m DECIMAL(6,2),",
+        "  status VARCHAR(24),",
+        "  source VARCHAR(32),",
+        "  recorded_at VARCHAR(40)",
+        ");",
+        "",
+        "CREATE TABLE IF NOT EXISTS alert_logs (",
+        "  id VARCHAR(32) PRIMARY KEY,",
+        "  tourist_id VARCHAR(32) NOT NULL,",
+        "  severity VARCHAR(24) NOT NULL,",
+        "  zone_name VARCHAR(150),",
+        "  latitude DECIMAL(10,6),",
+        "  longitude DECIMAL(10,6),",
+        "  message TEXT,",
+        "  telegram_status VARCHAR(32),",
+        "  resolved INT DEFAULT 0,",
+        "  created_at VARCHAR(40)",
+        ");",
+        ""
+      ];
+
+      state.tourists.forEach(t => {
+        lines.push(`INSERT INTO tourists (id, name, phone, latitude, longitude, status) VALUES (${escSql(t.id)}, ${escSql(t.name)}, ${escSql(t.phone)}, ${t.lat.toFixed(6)}, ${t.lng.toFixed(6)}, ${escSql(t.status)});`);
+      });
+      lines.push("");
+      state.zones.forEach(z => {
+        lines.push(`INSERT INTO geofence_zones (id, name, zone_type, latitude, longitude, radius_m, active, description) VALUES (${escSql(z.id)}, ${escSql(z.name)}, ${escSql(z.type)}, ${z.lat.toFixed(6)}, ${z.lng.toFixed(6)}, ${Math.round(z.radius)}, ${z.active ? 1 : 0}, ${escSql(z.desc)});`);
+      });
+      lines.push("");
+      state.locationLogs.slice(-100).forEach(l => {
+        lines.push(`INSERT INTO location_logs (id, tourist_id, latitude, longitude, speed_kmh, accuracy_m, status, source, recorded_at) VALUES (${escSql(l.id)}, ${escSql(l.touristId)}, ${l.lat}, ${l.lng}, ${l.speed}, ${l.acc}, ${escSql(l.status)}, ${escSql(l.source)}, ${escSql(l.ts)});`);
+      });
+      lines.push("");
+      state.alerts.forEach(a => {
+        lines.push(`INSERT INTO alert_logs (id, tourist_id, severity, zone_name, latitude, longitude, message, telegram_status, resolved, created_at) VALUES (${escSql(a.id)}, ${escSql(a.touristId)}, ${escSql(a.severity)}, ${escSql(a.zoneName)}, ${a.lat}, ${a.lng}, ${escSql(a.message)}, ${escSql(a.tgStatus)}, ${a.resolved ? 1 : 0}, ${escSql(a.ts)});`);
+      });
+
+      return lines.join("\n");
+    }
+
+    function renderDatabaseView() {
+      document.getElementById("kpi-tourists").textContent = state.tourists.length;
+      document.getElementById("kpi-zones").textContent = state.zones.length;
+      document.getElementById("kpi-logs").textContent = state.locationLogs.length;
+      document.getElementById("kpi-alerts").textContent = state.alerts.length;
+
+      const wrap = document.getElementById("db-table-container");
+      const sqlBox = document.getElementById("db-sql-preview");
+
+      if (activeDbTable === "sql_preview") {
+        wrap.style.display = "none";
+        sqlBox.style.display = "block";
+        sqlBox.textContent = buildSqlDump();
+        return;
+      }
+
+      wrap.style.display = "block";
+      sqlBox.style.display = "none";
+      if (activeDbTable === "location_logs") {
+        const rows = state.locationLogs.slice(-30).reverse();
+        wrap.innerHTML = `<table><thead><tr><th>Time</th><th>Tourist</th><th>Latitude</th><th>Longitude</th><th>Speed</th><th>Accuracy</th><th>Status</th><th>Source</th></tr></thead><tbody>` +
+          rows.map(r => `<tr><td class="mono">${new Date(r.ts).toLocaleTimeString()}</td><td>${escapeHtml(r.touristId)}</td><td class="mono">${r.lat}</td><td class="mono">${r.lng}</td><td class="mono">${r.speed} km/h</td><td class="mono">±${r.acc}m</td><td><span class="badge ${escapeHtml(r.status)}">${escapeHtml(r.status)}</span></td><td>${escapeHtml(r.source)}</td></tr>`).join("") +
+          `</tbody></table>`;
+      } else if (activeDbTable === "alert_logs") {
+        wrap.innerHTML = `<table><thead><tr><th>ID</th><th>Severity</th><th>Tourist</th><th>Zone</th><th>Telegram</th><th>Resolved</th></tr></thead><tbody>` +
+          state.alerts.slice(0, 40).map(a => `<tr><td class="mono">${escapeHtml(a.id)}</td><td><span class="badge ${escapeHtml(a.severity)}">${escapeHtml(a.severity)}</span></td><td>${escapeHtml(a.touristId)}</td><td>${escapeHtml(a.zoneName)}</td><td>${escapeHtml(a.tgStatus)}</td><td>${a.resolved ? "Yes" : "No"}</td></tr>`).join("") +
+          `</tbody></table>`;
+      } else if (activeDbTable === "geofence_zones") {
+        wrap.innerHTML = `<table><thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Lat</th><th>Lng</th><th>Radius</th><th>Active</th></tr></thead><tbody>` +
+          state.zones.map(z => `<tr><td class="mono">${escapeHtml(z.id)}</td><td>${escapeHtml(z.name)}</td><td><span class="badge ${z.type}">${z.type}</span></td><td class="mono">${z.lat.toFixed(6)}</td><td class="mono">${z.lng.toFixed(6)}</td><td class="mono">${z.radius}m</td><td>${z.active ? "1" : "0"}</td></tr>`).join("") +
+          `</tbody></table>`;
+      } else {
+        wrap.innerHTML = `<table><thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Lat</th><th>Lng</th><th>Status</th></tr></thead><tbody>` +
+          state.tourists.map(t => `<tr><td class="mono">${escapeHtml(t.id)}</td><td>${escapeHtml(t.name)}</td><td class="mono">${escapeHtml(t.phone)}</td><td class="mono">${t.lat.toFixed(6)}</td><td class="mono">${t.lng.toFixed(6)}</td><td><span class="badge ${t.status}">${t.status}</span></td></tr>`).join("") +
+          `</tbody></table>`;
+      }
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function toCsv(rows) {
+      if (!rows.length) return "";
+      const keys = Object.keys(rows[0]);
+      const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      return [keys.join(","), ...rows.map(r => keys.map(k => esc(r[k])).join(","))].join("\n");
+    }
+
+    // ── Navigation & Events ──────────────────────────────────────────────
+    function switchView(name) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+      const target = document.getElementById(`view-${name}`);
+      if (target) target.classList.add("active");
+      const nav = document.querySelector(`.nav-item[data-view="${name}"]`);
+      if (nav) nav.classList.add("active");
+      if (name === "dashboard") {
+        setTimeout(() => { if (map) map.invalidateSize(); else drawFallbackCanvas(); }, 80);
+      } else if (name === "geofences") renderGeoFenceTable();
+      else if (name === "alerts") renderAlertsView();
+      else if (name === "database") renderDatabaseView();
+    }
+
+    function openGmapModal() {
+      const t = getActiveTourist();
+      const url = state.gmapApiKey
+        ? `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(state.gmapApiKey)}&q=${t.lat.toFixed(6)},${t.lng.toFixed(6)}&zoom=16`
+        : `https://maps.google.com/maps?q=${t.lat.toFixed(6)},${t.lng.toFixed(6)}&z=16&output=embed`;
+      document.getElementById("gmap-modal-coords").textContent =
+        `${t.name} (${t.id}) — ${t.lat.toFixed(6)}, ${t.lng.toFixed(6)} (${state.gmapApiKey ? "Google Maps API Key Mode" : "Keyless Embed Mode"})`;
+      document.getElementById("gmap-iframe").src = url;
+      document.getElementById("gmap-external-btn").href = `https://maps.google.com/?q=${t.lat.toFixed(6)},${t.lng.toFixed(6)}`;
+      document.getElementById("gmap-api-key").value = state.gmapApiKey || "";
+      document.getElementById("gmap-modal").classList.add("open");
+    }
+
+    function bindEvents() {
+      // Sidebar & shortcut navigation
+      document.querySelectorAll(".nav-item[data-view]").forEach(btn => {
+        btn.addEventListener("click", () => switchView(btn.dataset.view));
+      });
+      document.querySelectorAll("[data-goto]").forEach(btn => {
+        btn.addEventListener("click", () => switchView(btn.dataset.goto));
+      });
+
+      // Audio toggle
+      document.getElementById("btn-audio").addEventListener("click", () => {
+        audioEnabled = !audioEnabled;
+        document.getElementById("audio-label").textContent = audioEnabled ? "Sound On" : "Muted";
+        document.getElementById("btn-audio").classList.toggle("active", audioEnabled);
+      });
+
+      // SOS trigger
+      document.getElementById("btn-sos").addEventListener("click", () => {
+        const t = getActiveTourist();
+        createAlert({
+          severity: "sos",
+          tourist: t,
+          zoneName: "MANUAL SOS TRIGGER",
+          message: `Emergency SOS pressed! Dispatching immediate location (${t.lat.toFixed(5)}, ${t.lng.toFixed(5)}) to rescue contacts & Telegram.`,
+          autoTg: state.telegram.autoSos
+        });
+      });
+
+      // Emergency banner actions
+      document.getElementById("btn-banner-gmap").addEventListener("click", () => {
+        const b = document.getElementById("sos-banner");
+        window.open(`https://maps.google.com/?q=${b.dataset.lat},${b.dataset.lng}`, "_blank", "noopener");
+      });
+      document.getElementById("btn-banner-resolve").addEventListener("click", () => {
+        state.alerts.forEach(a => { if (a.severity === "sos" || a.severity === "restricted") a.resolved = true; });
+        state.tourists.forEach(t => evaluateTouristZones(t, false));
+        saveState();
+        renderAll();
+        showToast("Alerts Cleared", "Active emergency alerts marked as acknowledged.", "safe");
+      });
+
+      // Map controls
+      document.getElementById("preset-select").value = state.preset;
+      document.getElementById("preset-select").addEventListener("change", (e) => {
+        const nextKey = e.target.value;
+        const keepTg = state.telegram;
+        const keepGmap = state.gmapApiKey;
+        state = defaultState(nextKey);
+        state.telegram = keepTg;
+        state.gmapApiKey = keepGmap;
+        lastZoneMembership = {};
+        state.tourists.forEach(t => evaluateTouristZones(t, false));
+        saveState();
+        if (map) {
+          Object.values(leafletLayers.zones).forEach(l => map.removeLayer(l));
+          Object.values(leafletLayers.tourists).forEach(l => map.removeLayer(l));
+          Object.values(leafletLayers.trails).forEach(l => map.removeLayer(l));
+          leafletLayers = { zones: {}, tourists: {}, trails: {} };
+          map.setView(PRESETS[nextKey].center, PRESETS[nextKey].zoom);
+        }
+        renderAll();
+        fitAllZones();
+      });
+
+      document.getElementById("btn-sim-toggle").addEventListener("click", () => {
+        state.simRunning = !state.simRunning;
+        saveState();
+        renderDashboardUI();
+        syncHeaderAndSidebar();
+      });
+      document.getElementById("sim-speed").value = String(state.simSpeed);
+      document.getElementById("sim-speed").addEventListener("change", (e) => {
+        state.simSpeed = Number(e.target.value);
+        saveState();
+      });
+      document.getElementById("btn-live-gps").addEventListener("click", toggleLiveGPS);
+      document.getElementById("btn-click-move").addEventListener("click", (e) => {
+        clickMoveMode = !clickMoveMode;
+        e.currentTarget.classList.toggle("active-mode", clickMoveMode);
+        if (clickMoveMode) showToast("Click-to-Move Active", "Click anywhere on the map to move the active tourist.", "info");
+      });
+      document.getElementById("btn-step-hazard").addEventListener("click", () => {
+        const hazard = state.zones.find(z => z.active && z.type === "restricted") || state.zones.find(z => z.active && z.type === "caution");
+        if (!hazard) { showToast("No Hazard Zone", "Add a Restricted zone first.", "caution"); return; }
+        const t = getActiveTourist();
+        moveTouristTo(t, hazard.lat + 0.0002, hazard.lng + 0.0001, 5.1, "breach_test");
+        centerOnTourist(t);
+      });
+      document.getElementById("btn-fit-map").addEventListener("click", fitAllZones);
+      document.getElementById("btn-center-tourist").addEventListener("click", () => centerOnTourist(getActiveTourist()));
+      document.getElementById("btn-clear-trail").addEventListener("click", () => {
+        const t = getActiveTourist();
+        t.trail = [[t.lat, t.lng]];
+        saveState();
+        syncMapLayers();
+      });
+
+      // Google Maps modal
+      document.getElementById("btn-gmap-modal").addEventListener("click", openGmapModal);
+      document.getElementById("btn-close-gmap").addEventListener("click", () => document.getElementById("gmap-modal").classList.remove("open"));
+      document.getElementById("btn-save-gmap-key").addEventListener("click", () => {
+        state.gmapApiKey = document.getElementById("gmap-api-key").value.trim();
+        saveState();
+        openGmapModal();
+      });
+
+      // Geo-fence form
+      const tInit = getActiveTourist();
+      document.getElementById("zone-lat").value = tInit.lat.toFixed(6);
+      document.getElementById("zone-lng").value = tInit.lng.toFixed(6);
+
+      document.getElementById("btn-use-tourist-coords").addEventListener("click", () => {
+        const t = getActiveTourist();
+        document.getElementById("zone-lat").value = t.lat.toFixed(6);
+        document.getElementById("zone-lng").value = t.lng.toFixed(6);
+      });
+      document.getElementById("btn-pick-on-map").addEventListener("click", () => {
+        pickZoneCenterMode = true;
+        switchView("dashboard");
+        showToast("Pick Zone Center", "Click on the map to set the new safety zone center.", "info");
+      });
+      document.getElementById("btn-zone-form-reset").addEventListener("click", resetZoneForm);
+      document.getElementById("zone-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const id = document.getElementById("zone-id").value;
+        const payload = {
+          id: id || uid("Z"),
+          name: document.getElementById("zone-name").value.trim(),
+          type: document.getElementById("zone-type").value,
+          radius: Math.max(50, Number(document.getElementById("zone-radius").value) || 250),
+          lat: Number(document.getElementById("zone-lat").value),
+          lng: Number(document.getElementById("zone-lng").value),
+          desc: document.getElementById("zone-desc").value.trim(),
+          active: true
+        };
+        if (id) {
+          const idx = state.zones.findIndex(z => z.id === id);
+          if (idx >= 0) state.zones[idx] = { ...state.zones[idx], ...payload };
+          showToast("Zone Updated", `Updated "${payload.name}".`, "safe");
+        } else {
+          state.zones.push(payload);
+          showToast("Zone Created", `Added "${payload.name}" (${payload.radius}m).`, "safe");
+        }
+        resetZoneForm();
+        saveState();
+        renderAll();
+      });
+
+      // Telegram settings
+      document.getElementById("tg-token").value = state.telegram.token || "";
+      document.getElementById("tg-chat-id").value = state.telegram.chatId || "";
+      document.getElementById("tg-auto-restricted").checked = !!state.telegram.autoRestricted;
+      document.getElementById("tg-auto-caution").checked = !!state.telegram.autoCaution;
+      document.getElementById("tg-auto-sos").checked = !!state.telegram.autoSos;
+      document.getElementById("tg-live-enabled").checked = !!state.telegram.liveEnabled;
+
+      document.getElementById("btn-save-tg").addEventListener("click", () => {
+        state.telegram = {
+          token: document.getElementById("tg-token").value.trim(),
+          chatId: document.getElementById("tg-chat-id").value.trim(),
+          autoRestricted: document.getElementById("tg-auto-restricted").checked,
+          autoCaution: document.getElementById("tg-auto-caution").checked,
+          autoSos: document.getElementById("tg-auto-sos").checked,
+          liveEnabled: document.getElementById("tg-live-enabled").checked
+        };
+        saveState();
+        syncHeaderAndSidebar();
+        showToast("Telegram Settings Saved", state.telegram.liveEnabled ? "Live API dispatch enabled." : "Demo mode active.", "safe");
+      });
+      document.getElementById("btn-send-test-tg").addEventListener("click", () => {
+        const t = getActiveTourist();
+        createAlert({
+          severity: "safe",
+          tourist: t,
+          zoneName: "TEST DIAGNOSTIC",
+          message: "Test Telegram notification from SafeTrack Smart Tourist Safety Monitoring.",
+          autoTg: true,
+          resolved: true
+        });
+      });
+      document.getElementById("btn-resolve-all-alerts").addEventListener("click", () => {
+        state.alerts.forEach(a => a.resolved = true);
+        state.tourists.forEach(t => evaluateTouristZones(t, false));
+        saveState();
+        renderAll();
+      });
+      document.getElementById("btn-copy-tg-payload").addEventListener("click", () => {
+        copyText(JSON.stringify(lastTgPayload, null, 2), "Telegram JSON payload copied!");
+      });
+
+      document.querySelectorAll("#alert-filter-tabs .pill-tab").forEach(tab => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll("#alert-filter-tabs .pill-tab").forEach(x => x.classList.remove("active"));
+          tab.classList.add("active");
+          activeAlertFilter = tab.dataset.filter;
+          renderAlertsView();
+        });
+      });
+
+      // Database tabs & exports
+      document.querySelectorAll("#db-table-tabs .pill-tab").forEach(tab => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll("#db-table-tabs .pill-tab").forEach(x => x.classList.remove("active"));
+          tab.classList.add("active");
+          activeDbTable = tab.dataset.table;
+          renderDatabaseView();
+        });
+      });
+      document.getElementById("btn-export-sql").addEventListener("click", () => {
+        downloadFile("smart_tourist_safety.sql", buildSqlDump(), "text/sql");
+        showToast("SQL Exported", "SQLite/MySQL-compatible .sql file downloaded.", "safe");
+      });
+      document.getElementById("btn-export-csv").addEventListener("click", () => {
+        downloadFile("tourist_safety_alerts.csv", toCsv(state.alerts), "text/csv");
+        showToast("CSV Exported", "Alert logs downloaded as CSV.", "safe");
+      });
+      document.getElementById("btn-export-logs-csv").addEventListener("click", () => {
+        downloadFile("tourist_gps_logs.csv", toCsv(state.locationLogs), "text/csv");
+        showToast("CSV Exported", "GPS location logs downloaded as CSV.", "safe");
+      });
+      document.getElementById("btn-export-json").addEventListener("click", () => {
+        downloadFile("tourist_safety_backup.json", JSON.stringify(state, null, 2), "application/json");
+        showToast("JSON Exported", "Full database backup downloaded.", "safe");
+      });
+      document.getElementById("btn-reset-db").addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state = defaultState(state.preset);
+        lastZoneMembership = {};
+        state.tourists.forEach(t => evaluateTouristZones(t, false));
+        saveState();
+        renderAll();
+        showToast("Database Reset", "Restored fresh demo data.", "info");
+      });
+
+      // Copy Python code
+      document.getElementById("btn-copy-python").addEventListener("click", () => {
+        copyText(document.getElementById("python-code-block").textContent, "Python/Tkinter starter script copied!");
+      });
+    }
+
+    function resetZoneForm() {
+      document.getElementById("zone-id").value = "";
+      document.getElementById("zone-name").value = "";
+      document.getElementById("zone-desc").value = "";
+      document.getElementById("zone-radius").value = "300";
+      document.getElementById("zone-form-title").textContent = "➕ Add New Safety Zone";
+      document.getElementById("btn-zone-form-reset").style.display = "none";
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast("Copied", successMsg, "safe")).catch(() => fallbackCopy(text, successMsg));
+      } else fallbackCopy(text, successMsg);
+    }
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast("Copied", successMsg, "safe"); } catch (e) {}
+      ta.remove();
+    }
+
+    // ── Live Clock ───────────────────────────────────────────────────────
+    function startClock() {
+      const update = () => {
+        document.getElementById("live-clock").textContent = new Date().toLocaleTimeString();
+      };
+      update();
+      setInterval(update, 1000);
+    }
+
+    // ── Boot ─────────────────────────────────────────────────────────────
+    function boot() {
+      state = loadState();
+      // Initialize zone membership without firing startup spam
+      state.tourists.forEach(t => {
+        if (!Array.isArray(t.trail) || t.trail.length === 0) t.trail = [[t.lat, t.lng]];
+        evaluateTouristZones(t, false);
+        if (state.locationLogs.length < 3) recordLocationLog(t, "startup");
+      });
+      lastTgPayload = buildTelegramPayload(state.alerts[0] || {
+        severity: "safe", touristId: "TR-101", touristName: "Aarav Sharma",
+        zoneName: state.zones[0]?.name || "Safe Zone", lat: state.tourists[0].lat,
+        lng: state.tourists[0].lng, message: "System ready.", ts: new Date().toISOString()
+      });
+
+      initMap();
+      bindEvents();
+      renderAll();
+      startClock();
+      restartSimTimer();
+    }
+
+    document.addEventListener("DOMContentLoaded", boot);
+  })();
+  </script>
+</body>
+</html>
